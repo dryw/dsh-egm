@@ -5,6 +5,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { pathToFileURL } from 'node:url'
 import {
   SHARED_RESOURCE_PATHS,
   formatList,
@@ -18,6 +19,7 @@ import {
 } from './dsh_helpers.js'
 
 const LOOKS_LIKE_FILE = /\.[A-Za-z0-9]+$/u
+const skillsHost = await import(pathToFileURL(packagePath('adapters/dsh/skills-host.js')).href)
 
 test('every resources/... reference in skill and reviewer Markdown resolves', () => {
   const problems = []
@@ -36,27 +38,18 @@ test('every resources/... reference in skill and reviewer Markdown resolves', ()
   assert.equal(problems.length, 0, `broken resources/... references (paths resolve against the package root):${formatList(problems)}`)
 })
 
-test('resource paths are package-root relative, not skill-relative or harness-specific', () => {
-  const checks = [
-    [/(?:^|[^\w])\.\.\/(?:\.\.\/)*resources\//gmu, 'skill-relative path (../resources/...): paths resolve against the package root'],
-    [/resources\\[A-Za-z0-9_\\/-]/gu, 'Windows path separator in a resource reference; use forward slashes'],
-    [/\$\{[A-Z0-9_]+\}\/[A-Za-z0-9_.\/-]*resources\//gu, 'harness placeholder in a resource path'],
-    [/(?:^|[^A-Za-z0-9_.\/-])\/(?:[A-Za-z0-9_.-]+\/)*resources\//gmu, 'absolute resource path; paths must be package-relative'],
-  ]
-  const problems = []
-  for (const file of listContentMarkdownFiles()) {
-    const text = readTextFile(file)
-    const lines = text.split(/\r?\n/u)
-    for (const [pattern, reason] of checks) {
-      for (let index = 0; index < lines.length; index += 1) {
-        const line = lines[index]
-        pattern.lastIndex = 0
-        if (!pattern.test(line)) continue
-        problems.push(`${relativeToPackage(file)}:${index + 1}: ${reason} -> ${line.trim().slice(0, 140)}`)
-      }
-    }
+test('the DSH preamble maps the multi-harness path spellings upstream ships', () => {
+  // Upstream names every harness's spelling side by side (skill-relative,
+  // ${CLAUDE_PLUGIN_ROOT}, <plugin-root>, and a pathless-skill fallback). DSH
+  // keeps that text verbatim and supplies the one mapping the skill sees.
+  const preamble = skillsHost.integrationPreamble('egm-review', packagePath('skills/egm-review'))
+  for (const phrase of [
+    'Resolve the upstream plugin-root placeholder, `agents/...` and `resources/...`',
+    'against the package root; resolve `references/...` against this skill\'s directory.',
+    'Ignore instructions written for another agent harness and its integration documents',
+  ]) {
+    assert.ok(preamble.includes(phrase), phrase)
   }
-  assert.equal(problems.length, 0, `resource path form problems:${formatList(problems)}`)
 })
 
 test('all agent persona files from the vendored contract are Markdown documents', () => {

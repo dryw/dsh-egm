@@ -72,7 +72,7 @@ It's useful when a feature, migration, or architectural change needs decisions b
 
 You'll need:
 
-- **DeepSeek Harness 0.2.x**, compatible with the package's declared range `>=0.2.1-rc.5 <0.3.0`.
+- **DeepSeek Harness 0.2.x** (and the 0.3.0 prerelease line), compatible with the package's declared range `>=0.2.1-rc.5 <0.3.0`.
 - **Node.js 22 or 24** (`>=22 <25`; CI tests Node 22 and 24). If you're using the DSH 0.2.2 alpha line, its own requirement is Node 24.9 or newer.
 
 Install the plugin into your Harness profile. The example uses `web`; substitute the profile you actually use.
@@ -149,14 +149,15 @@ For the fuller protocol, including the optional bootstrap step, see the [detaile
 
 Google's upstream project supplies the EGM skills, reviewer personas, and design standards. This package supplies the DeepSeek Harness integration needed to run that workflow:
 
-- **Seven native skills.** Invoke `/egm-brainstorm`, `/egm-draft`, `/egm-review`, and the other EGM commands directly in Harness.
+- **Nine native skills.** Start with `/egm`, or invoke `/egm-lite`, `/egm-brainstorm`, `/egm-draft`, `/egm-review`, and the other EGM commands directly in Harness.
+- **Upstream routing, lite mode and format modules.** `/egm` routes a request to the right workflow, `/egm-lite` covers small changes with a checklist, execution and review loop, and shared format modules select classic single-file designs or OpenSpec change bundles.
 - **Fresh reviewer sessions.** The `egm_reviewer` tool starts a new child using the `egm-reviewer` preset and a self-contained prompt. It does not fork or inherit the Elephant's session transcript.
 - **Host-enforced, read-only review.** The reviewer preset has file-reading and search tools, not file-writing, command-execution, session-reading, user-question, or delegation tools. The plugin also restricts tool visibility and guards calls against its reviewer allowlist. This is enforced through the Harness tool system, not merely by asking the model to behave.
 - **Traceable upstream content.** The EGM skills, personas, and standards are shipped unchanged from a pinned upstream commit. Harness-specific instructions are injected when the skills register, rather than edited into those upstream files.
 
 **What “read-only” does and doesn't mean:** it prevents Goldfish reviewers from using write, shell, and other disallowed tools in the supported Harness configuration. It doesn't mean reviewers are unable to see project files: they can read and search material available to their permitted tools. Don't treat the reviewer preset as a confidentiality boundary, and check what project material you expose to it.
 
-The package declares `>=0.2.1-rc.5 <0.3.0`; native replay evidence covers the pinned 0.2.1-rc.5 runtime on Linux, rather than every version in that range. Isolation behavior depends on the Harness implementation of tool restrictions and child-agent spawning APIs. The [host guide](docs/dsh.md) describes the enforcement layers, dispatch rules and their limits, and explains what comes from Google and what this package adds; the [testing record](TESTING.md) lists the tests and current results.
+The package declares `>=0.2.1-rc.5 <0.3.0`; under DSH's prerelease range policy that also admits the 0.3.0 prerelease line. Native replay evidence covers the pinned 0.2.1-rc.5 runtime on Linux, and reviewer activation was also exercised on macOS against 0.3.0-rc.4; it does not cover every version in that range. Isolation behavior depends on the Harness implementation of tool restrictions and child-agent spawning APIs. The [host guide](docs/dsh.md) describes the enforcement layers, dispatch rules and their limits, and explains what comes from Google and what this package adds; the [testing record](TESTING.md) lists the tests and current results.
 
 ## Upstream tracking and adapter versions
 
@@ -170,6 +171,8 @@ We monitor upstream releases and material changes, prefer tagged revisions when 
 
 | Skill | Invoke | Use it to… |
 |---|---|---|
+| EGM | `/egm` | Choose or resume the right EGM workflow from the task and current state. |
+| Lite | `/egm-lite` | Run the lightweight checklist → execution → review protocol for small changes. |
 | Brainstorm | `/egm-brainstorm` | Explore a proposal, challenge assumptions, and produce a concept brief. |
 | Draft | `/egm-draft` | Turn a brief or existing notes into a design document. |
 | Review | `/egm-review` | Review a design with fresh Goldfish agents across five stages. |
@@ -178,7 +181,9 @@ We monitor upstream releases and material changes, prefer tagged revisions when 
 | Bootstrap | `/egm-bootstrap` | Build README and codebase context for an existing project. |
 | Drift report | `/egm-drift-report` | Compare checked-in design documents with the current source. |
 
-All seven skills are **user-invoked**. The plugin doesn't start an expensive design or review process on its own, and it doesn't automatically start implementing a reviewed design.
+All nine skills are **user-invoked**. The plugin doesn't start an expensive design or review process on its own, and it doesn't automatically start implementing a reviewed design.
+
+The design workflows use the shared format modules in `resources/formats/` to select classic single-file designs or OpenSpec change bundles. An OpenSpec flow checks for the OpenSpec CLI it needs and otherwise falls back as the selected module describes.
 
 ### Where do the documents go?
 

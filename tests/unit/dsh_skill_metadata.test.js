@@ -1,5 +1,5 @@
 /**
- * Skill checks: the seven vendored upstream `skills/<dir>/SKILL.md` files must
+ * Skill checks: the nine vendored upstream `skills/<dir>/SKILL.md` files must
  * carry parseable YAML frontmatter whose name equals the directory, a usable
  * description, and the upstream license and invocation flags.
  *
@@ -43,7 +43,7 @@ for (const directory of listSkillDirectories()) {
   }
 }
 
-test('all seven EGM skill directories from upstream exist, and no others', () => {
+test('all nine EGM skill directories from upstream exist, and no others', () => {
   const present = listSkillDirectories()
   const missing = EXPECTED_SKILLS.filter((name) => !present.includes(name))
   const unexpected = present.filter((name) => !EXPECTED_SKILLS.includes(name))
@@ -113,11 +113,29 @@ test('frontmatter matches the vendored upstream contract', () => {
   assert.equal(problems.length, 0, `frontmatter contract problems:${formatList(problems)}`)
 })
 
-test('frontmatter values are scalars, not YAML lists or maps', () => {
+test('frontmatter values are scalars or the upstream metadata map', () => {
   const problems = []
   for (const [directory, document] of parsedSkills) {
     if (document.raw.includes('\n-') || /:\s*\[/u.test(document.raw)) {
       problems.push(`${relativeToPackage(document.file)}: list/map frontmatter values are not part of the upstream contract`)
+    }
+    for (const [key, value] of Object.entries(document.fields)) {
+      if (key === 'metadata') {
+        if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+          problems.push(`${relativeToPackage(document.file)}: "metadata" must be a one-level mapping`)
+        } else {
+          for (const [nestedKey, nestedValue] of Object.entries(value)) {
+            if (typeof nestedValue !== 'string') {
+              problems.push(`${relativeToPackage(document.file)}: metadata.${nestedKey} must be a scalar`)
+            }
+          }
+          if (!Object.hasOwn(value, 'logo')) {
+            problems.push(`${relativeToPackage(document.file)}: metadata.logo is missing from the upstream frontmatter`)
+          }
+        }
+      } else if (typeof value !== 'string') {
+        problems.push(`${relativeToPackage(document.file)}: "${key}" must be a scalar; only "metadata" may be a mapping`)
+      }
     }
   }
   assert.equal(problems.length, 0, `non-scalar frontmatter values:${formatList(problems)}`)

@@ -1,9 +1,10 @@
 # DeepSeek Harness host guide (`dsh-egm`)
 
 `dsh-egm` packages the [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model)
-(EGM) for DeepSeek Harness. It ships seven user-invoked skills, nine reviewer personas and the
-shared document standards unchanged from a pinned upstream commit, plus the harness layer that makes
-the EGM workflow run on this host: skill registration with a `<dsh_integration>` preamble, the
+(EGM) for DeepSeek Harness. It ships nine user-invoked skills, ten reviewer personas, the shared
+document standards and the classic/OpenSpec format modules unchanged from a pinned upstream commit,
+plus the harness layer that makes the EGM workflow run on this host: skill registration with a
+`<dsh_integration>` preamble, the
 `egm_reviewer` tool, and the read-only `egm-reviewer` agent preset.
 
 This guide is the package's host contract: how to install and invoke it, how the manifest maps
@@ -22,8 +23,10 @@ from disk, next to the installed `skills/`, `agents/` and `resources/`.
 Requirements:
 
 - **DeepSeek Harness 0.2.x.** The package declares `engines.dsh` `>=0.2.1-rc.5 <0.3.0` in
-  [package.json](../package.json). Native replay evidence covers the pinned 0.2.1-rc.5 runtime on
-  Linux, not every version in that range.
+  [package.json](../package.json). Under DSH's prerelease matching this also admits the 0.3.0
+  prerelease line. Native replay evidence covers the pinned 0.2.1-rc.5 runtime on Linux, and
+  reviewer activation was exercised against 0.3.0-rc.4 on macOS; not every version in the range
+  is covered.
 - **Node.js 22 or 24** (`engines.node` `>=22 <25`). If you use the DSH 0.2.2 alpha line, its own
   requirement is Node 24.9 or newer.
 
@@ -63,10 +66,12 @@ dsh plugin --profile web add dsh-egm
 dsh web
 ```
 
-All seven skills are user-invoked. The bundle starts no design or review workflow on its own:
+All nine skills are user-invoked. The bundle starts no design or review workflow on its own:
 
 | Skill | Invoke | Use it to |
 |---|---|---|
+| EGM | `/egm` | Choose or resume the right EGM workflow from the task and current state. |
+| Lite | `/egm-lite` | Run the lightweight checklist → execution → review protocol for small changes. |
 | Brainstorm | `/egm-brainstorm` | Explore a proposal, challenge assumptions, produce a concept brief. |
 | Draft | `/egm-draft` | Turn a brief or notes into a design document. |
 | Review | `/egm-review` | Review a design with fresh Goldfish reviewers across five stages. |
@@ -75,8 +80,8 @@ All seven skills are user-invoked. The bundle starts no design or review workflo
 | Bootstrap | `/egm-bootstrap` | Build README and codebase context for an existing project. |
 | Drift report | `/egm-drift-report` | Compare checked-in design documents with the current source. |
 
-Registering seven skills is not a support claim. The recorded evidence covers the three assessed
-workflows — brainstorm, draft and review. The other four are shipped but are not separately
+Registering nine skills is not a support claim. The recorded evidence covers the three assessed
+workflows — brainstorm, draft and review. The other six are shipped but are not separately
 assessed.
 
 ## Host prerequisites and current limit
@@ -133,9 +138,9 @@ package root:
 
 | Path | Contents |
 |---|---|
-| `skills/` | The seven vendored `SKILL.md` files and their skill-local `references/`. |
-| `agents/` | The nine vendored reviewer personas. |
-| `resources/` | The vendored execution instructions and document standards. |
+| `skills/` | The nine vendored `SKILL.md` files and their skill-local `references/`. |
+| `agents/` | The ten vendored reviewer personas. |
+| `resources/` | The vendored execution instructions, document standards and format modules. |
 | `upstream.lock.json` | The pinned upstream commit and the SHA-256 of every vendored file. |
 | `adapters/dsh/` | The authored harness layer: the three host modules, the bundle patch, the opt-in prerequisites patch, the icon and the locale dictionaries. |
 | `docs/dsh.md` | This guide. |
@@ -173,7 +178,7 @@ Because the host modules live in `adapters/dsh/`, they derive the package root t
 `agents/` and `resources/` directories. The same two-level rebase applies to the repository-only
 checker and renderer.
 
-The packed set is enumerated explicitly in `package.json` `files`: the 26 vendored paths, the three
+The packed set is enumerated explicitly in `package.json` `files`: the 32 vendored paths, the three
 host modules, both patch files (the active bundle patch and the opt-in prerequisites overlay), the
 icon, both locale dictionaries, the two diagram SVGs, the README pair, this guide,
 [CHANGELOG.md](../CHANGELOG.md), the lock and the legal files. The harness test record,
@@ -227,8 +232,15 @@ The preamble states:
   `subagent` tool because they write contract files;
 - that reviewers are single-use — never message or resume one with `send_message`; if an answer is
   truncated or unusable, start a fresh `egm_reviewer` with the full prompt;
-- the reviewer prompt envelope and the requirement to pass the persona as a path, not pasted text;
-- the `/egm-*` invocation forms used for every handoff;
+- that the `egm-synthesizer` persona is not started through `egm_reviewer`: a reviewer is read-only
+  and capped at depth 1, so synthesis runs as direct dispatch in the current thread;
+- the reviewer prompt envelope and the requirement to pass the persona as a path, not pasted text
+  for the persona-based review skills; `egm-lite`'s specification and diff reviewers receive its
+  complete self-contained prompt and need no persona file;
+- the `/egm` router, `/egm-lite`, and the legacy specialist `/egm-*` invocation forms used for every
+  handoff; `egm-in-chat` is not installed by this package;
+- the shared sections of `resources/execution_instructions.md` that a skill names, and the
+  `resources/formats/` classic, OpenSpec and resolver modules;
 - that `GoldfishContext` is a reading list, not a permission grant, and how linked resources are
   resolved and approved;
 - that review stages 5, 6, 7, 8 and 9 stay sequential, and that the document under review must not
@@ -260,8 +272,8 @@ egm_reviewer({ description, prompt })
 ```
 
 It starts a fresh child in the read-only `egm-reviewer` agent preset. The child sees none of the
-Elephant's conversation, so the prompt is its only task context and must carry every input. The
-prompt envelope is required on every activation:
+Elephant's conversation, so the prompt is its only task context and must carry every input. For the
+persona-based review skills, the prompt envelope is required on every activation:
 
 ```text
 Persona: <absolute path of agents/<file>.md under the package root>
@@ -277,6 +289,10 @@ OutputArtifact: <report filename>      (synthesis step; a reviewer does not read
 
 `OutputArtifact` is consumed by the Elephant's synthesis step, which writes the consolidated report;
 a reviewer never reads it and never writes it.
+
+`egm-lite` has no persona file. Its specification and diff review prompts carry their own role and
+rubric, so pass the prompt the skill constructs, including the complete checklist or diff content,
+without inventing a `Persona:` line.
 
 Tell the reviewer to read its `Persona:` file first and follow it. Do not paste or summarize the
 persona: the reviewer reads the upstream file itself, as on hosts without registered persona agents.
@@ -392,7 +408,7 @@ The isolation boundary is about **tools**, not filesystem paths or confidentiali
 - Evidence scope: the recorded native replay exercises the pinned 0.2.1-rc.5 Linux runtime. Isolation
   behavior depends on the Harness implementation of tool restriction and child-agent spawning APIs,
   so this guide does not claim the same results for every version admitted by `engines.dsh`, and it
-  makes no new support claim for the four skills outside the assessed workflows.
+  makes no new support claim for the six skills outside the assessed workflows.
 
 ## Upstream text that does not apply
 
@@ -404,15 +420,15 @@ intentionally not shipped in this package: do not try to open them.
 
 ## Provenance and vendored snapshot
 
-- The seven skills, nine agent personas, the draft design reference, bootstrap references and the
-  shared resources — 26 files — are vendored **verbatim** from
+- The nine skills, ten agent personas, the draft design reference, bootstrap references, shared
+  resources and classic/OpenSpec format modules — 32 files — are vendored **verbatim** from
   [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model). No skill text
   is forked for this harness; upstream's own rule is that one skill set serves every harness and
   each harness maps the generic instructions to its own tools.
 - The exact vendored list is the `files` array in [upstream.lock.json](../upstream.lock.json): each
   entry pairs the upstream path with the adapted package path and records the SHA-256 of that file.
 - [upstream.lock.json](../upstream.lock.json) pins the upstream commit (currently
-  `113a3afc44e8f4f54722d7150d5701f65cc8ef7f`) and records the SHA-256 of each vendored file's
+  `96ebbc586b8f9bec1812356e7420f02246594365`) and records the SHA-256 of each vendored file's
   LF-normalized repository text. The Node suite fails if a vendored file drifts from that record;
   the Python archive check hashes each packed member's raw bytes; the repository-only checker
   reports when upstream moves.
@@ -478,7 +494,7 @@ attempts), the enforcement and evidence limits, and the acceptance status live i
 | **Keyless check** | A free offline run with no model and no API key; [TESTING.md](https://github.com/dryw/dsh-egm/blob/main/TESTING.md) records which checks are keyless and what they cover. |
 | **Native replay** | Running the pinned native DSH runtime against recorded or scripted model responses instead of a live model. The recorded native replay evidence covers the pinned 0.2.1-rc.5 Linux runtime; [TESTING.md](https://github.com/dryw/dsh-egm/blob/main/TESTING.md) records the results. |
 | **Artifact directory** | Optional project setting (`EGM artifact directory: .dev/docs`) that redirects working artifacts. |
-| **Vendored snapshot** | The 26 upstream files shipped byte-identically at the commit pinned in `upstream.lock.json`. |
+| **Vendored snapshot** | The 32 upstream files shipped byte-identically at the commit pinned in `upstream.lock.json`. |
 
 ## Related documents
 

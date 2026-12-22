@@ -30,9 +30,11 @@ export const EXPECTED_SKILLS = Object.freeze([
   'egm-brainstorm',
   'egm-draft',
   'egm-drift-report',
+  'egm-lite',
   'egm-resolve',
   'egm-review',
   'egm-review-loop',
+  'egm',
 ])
 
 /** The authoritative vendored-upstream file set the integration layer promises. */
@@ -44,6 +46,9 @@ export const SHARED_RESOURCE_PATHS = Object.freeze([
   'resources/document_standards/implementation-readiness-standard.md',
   'resources/document_standards/re-implementation-standard.md',
   'resources/document_standards/zoom-out-standard.md',
+  'resources/formats/classic.md',
+  'resources/formats/openspec.md',
+  'resources/formats/resolver.md',
   'skills/egm-draft/references/design_doc.md',
   'skills/egm-bootstrap/references/templates.md',
   'skills/egm-bootstrap/references/worker-return.schema.json',
@@ -52,6 +57,7 @@ export const SHARED_RESOURCE_PATHS = Object.freeze([
   'agents/comprehension.md',
   'agents/design_critic.md',
   'agents/implementation_readiness.md',
+  'agents/inventive_catalyst.md',
   'agents/structural.md',
   'agents/style.md',
   'agents/synthesizer.md',
@@ -163,16 +169,17 @@ export function listContentMarkdownFiles() {
 
 /**
  * Parse the strict, one-line-per-key YAML frontmatter block the vendored
- * upstream files use.
+ * upstream files use, including its one-level `metadata:` mapping.
  *
  * This parser is deliberately independent of `adapters/dsh/skills-host.js`: the
  * tests must hold the files to the contract even if the host parser is lenient.
  * It accepts the folded (`>`) and literal (`|`) block scalars upstream uses, and
- * rejects indented continuation lines, lists, duplicate keys and unknown syntax.
+ * rejects unannounced indented continuation lines, lists, duplicate keys and
+ * unknown syntax.
  *
  * @param {string} source whole SKILL.md text.
  * @param {string} label diagnostic label (usually the package-relative path).
- * @returns {{ fields: Record<string, string>, body: string, bodyTrimmed: string }}
+ * @returns {{ fields: Record<string, string | Record<string, string>>, body: string, bodyTrimmed: string }}
  * @throws {Error} when the frontmatter is missing or breaks the contract.
  */
 export function parseFrontmatter(source, label = 'document') {
@@ -214,6 +221,36 @@ export function parseFrontmatter(source, label = 'document') {
       }
       const meaningful = continuation.map((entry) => entry.trim()).filter((entry) => entry !== '')
       value = folded ? meaningful.join(' ') : meaningful.join('\n')
+    } else if (value === '' && index + 1 < lines.length && /^[ \t]/.test(lines[index + 1])) {
+      // Upstream now ships `.claude-plugin`-style `metadata: { logo: ... }` maps.
+      // Accept exactly one map level of scalar `key: value` entries and keep
+      // rejecting lists, deeper nesting and arbitrary YAML.
+      const map = {}
+      while (index + 1 < lines.length && (/^[ \t]/u.test(lines[index + 1]) || lines[index + 1].trim() === '')) {
+        index += 1
+        const child = lines[index]
+        if (child.trim() === '' || child.trimStart().startsWith('#')) continue
+        const nested = /^[ \t]+([A-Za-z0-9_-]+):(?:[ \t]*(.*))?$/u.exec(child)
+        if (nested === null) {
+          throw new Error(`${label}:${index + 2}: unsupported indented frontmatter line ${JSON.stringify(child)}`)
+        }
+        let nestedValue = (nested[2] ?? '').trim()
+        if (nestedValue.startsWith('[') || nestedValue.startsWith('{') || /^-[ \t]/.test(nestedValue) || nestedValue === '') {
+          throw new Error(
+            `${label}:${index + 2}: only single-line scalar values are allowed below ${JSON.stringify(key)}`,
+          )
+        }
+        if (nestedValue.length >= 2
+          && ((nestedValue.startsWith('"') && nestedValue.endsWith('"')) || (nestedValue.startsWith("'") && nestedValue.endsWith("'")))) {
+          nestedValue = nestedValue.slice(1, -1)
+        }
+        if (Object.hasOwn(map, nested[1])) {
+          throw new Error(`${label}:${index + 2}: duplicate frontmatter key ${JSON.stringify(`${key}.${nested[1]}`)}`)
+        }
+        map[nested[1]] = nestedValue
+      }
+      fields[key] = map
+      continue
     }
     if (value.startsWith('[') || value.startsWith('{') || /^-[ \t]/.test(value)) {
       throw new Error(`${label}:${lineNumber}: YAML lists/maps are forbidden in frontmatter`)

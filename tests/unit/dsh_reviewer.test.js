@@ -52,7 +52,7 @@ function createReviewerContext(options = {}) {
       ...(options.legacyActivation ? { list: () => options.providers ?? ['spawn'] } : {}),
       async startActivation(spec) {
         activations.push(spec)
-        return { childId: 'child-reviewer-1', messageId: 'message-1', result: Promise.resolve({}), dispose: async () => {} }
+        return { childId: 'child-reviewer-1', name: 'agent-1', messageId: 'message-1', result: Promise.resolve({}), dispose: async () => {} }
       },
     },
     tools: {
@@ -77,8 +77,9 @@ test('the reviewer plugin registers the egm_reviewer tool and starts preset chil
   assert.equal(tool.name, 'egm_reviewer')
   assert.equal(context.subagents.list, undefined, 'current DSH exposes getProvider(), not list()')
   assert.match(tool.description, /read-only/iu)
-  assert.match(tool.description, /Name the persona file and every input path/u)
-  assert.match(tool.parameters.properties.prompt.description, /including `Persona: <absolute path>`/u)
+  assert.match(tool.description, /Name the persona file \(for persona-based reviewers\) and every input path/u)
+  assert.match(tool.parameters.properties.prompt.description, /`Persona: <absolute path>`/u)
+  assert.match(tool.parameters.properties.prompt.description, /egm-lite reviewer prompt carries its own role and rubric/u)
   assert.doesNotMatch(JSON.stringify(tool), /persona text/u)
   const result = await tool.execute(
     { description: 'comprehension reviewer', prompt: 'You are a naive reader.' },
@@ -126,8 +127,10 @@ test('a started reviewer cannot be messaged or resumed', async () => {
   reviewer.apply(context)
   const guard = (args) => guards.map((check) => check({ name: 'send_message', arguments: args })).find(Boolean)
   assert.equal(guard({ agent_id: 'child-reviewer-1', message: 'resend' }), undefined, 'unknown ids are not reviewers yet')
+  assert.equal(guard({ agent: 'agent-1', message: 'resend' }), undefined, 'unknown names are not reviewers yet')
   await registeredTools[0].execute({ description: 'r', prompt: 'Persona: /p/agents/style.md' }, { agent: { id: 'parent' } })
   assert.equal(guard({ agent_id: 'child-reviewer-1', message: 'resend' }), reviewer.REUSE_DENIED)
+  assert.equal(guard({ agent: 'agent-1', message: 'resend' }), reviewer.REUSE_DENIED, 'DSH 0.3 names the send_message target "agent"')
   assert.equal(guard({ agent_id: 'other-child', message: 'hi' }), undefined, 'other subagents keep send_message')
   assert.equal(guards.map((check) => check({ name: 'read', arguments: {} })).find(Boolean), undefined)
 })
@@ -237,6 +240,68 @@ test('the reviewer guard hides non-read tools and denies every non-allowlisted c
   assert.match(guardFn({ name: 'session_event_read' }), /read-only/iu)
   assert.match(guardFn({ name: 'ask_user_question' }), /read-only/iu)
   assert.match(guardFn({ name: 'ops_discover_tools' }), /read-only/iu, 'the scope-local discovery selector must be denied too')
+})
+
+test('the reviewer guard also reads the DSH 0.3 getAll() tool list', () => {
+  const restrictions = []
+  const guards = []
+  const scopes = []
+  const agentScope = { id: 'reviewer-agent' }
+  const context = {
+    effect(callback) {
+      const disposer = callback()
+      return typeof disposer === 'function' ? disposer : () => {}
+    },
+    tools: {
+      getAll(scope) {
+        scopes.push(scope)
+        return [{ name: 'read' }, { name: 'grep' }, { name: 'write' }, { name: 'ops_discover_tools' }]
+      },
+      restrict(filter) {
+        restrictions.push(filter)
+        return () => {}
+      },
+      guard(fn) {
+        guards.push(fn)
+        return () => {}
+      },
+    },
+  }
+  tools.apply(context, agentScope)
+  assert.deepEqual(scopes, [agentScope], 'DSH 0.3 getAll must receive the viewing agent, not the unscoped root')
+  assert.deepEqual(restrictions[0].deny.sort(), ['ops_discover_tools', 'write'])
+  assert.equal(guards[0]({ name: 'read' }), undefined)
+  assert.match(guards[0]({ name: 'write' }), /read-only/iu)
+})
+
+test('the reviewer host passes the agent scope to a DSH 0.3 reviewer tool list', () => {
+  const restrictions = []
+  const scopes = []
+  const reviewerAgentContext = {
+    effect(callback) {
+      const disposer = callback()
+      return typeof disposer === 'function' ? disposer : () => {}
+    },
+    tools: {
+      guard() { return () => {} },
+      getAll(scope) {
+        scopes.push(scope)
+        return [{ name: 'read' }, { name: 'write' }, { name: 'cua_run_code' }]
+      },
+      restrict(filter) {
+        restrictions.push(filter)
+        return () => {}
+      },
+    },
+  }
+  const { context, createdListeners } = createReviewerContext({
+    composedPreset: (agentContext) => (agentContext === reviewerAgentContext ? 'egm-reviewer' : 'standard'),
+  })
+  reviewer.apply(context)
+  const reviewerAgent = { id: 'child-reviewer-1', ctx: reviewerAgentContext }
+  createdListeners[0]({ agent: reviewerAgent })
+  assert.deepEqual(scopes, [reviewerAgent])
+  assert.deepEqual(restrictions[0].deny.sort(), ['cua_run_code', 'write'])
 })
 
 
