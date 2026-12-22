@@ -80,7 +80,7 @@ test('adapters/dsh/skills-host.js loads as an ES module with the DSH plugin surf
   assert.equal(typeof plugin.loadBundledSkill, 'function', 'skills-host.js must export its bundled-skill loader (tested below)')
 })
 
-test('apply() registers exactly the seven bundled EGM skills', () => {
+test('apply() registers exactly the nine bundled EGM skills', () => {
   const directories = listSkillDirectories()
   assert.deepEqual(
     directories,
@@ -156,9 +156,12 @@ test('the preamble keeps the DSH mechanics and names the persona by path', () =>
   for (const marker of ['<dsh_integration>', 'egm_reviewer', 'ask_user_question', 'Package root:']) {
     assert.ok(preamble.includes(marker), marker)
   }
-  assert.ok(preamble.includes('Every reviewer prompt must start with the line `Persona: <absolute path of agents/<file>.md under the package root>`'))
+  assert.ok(preamble.includes('every reviewer prompt must start with the line `Persona: <absolute path of agents/<file>.md under the package root>`'))
   assert.ok(preamble.includes('Tell the reviewer to read its Persona file first and follow it; do not paste or summarize the persona.'))
   assert.ok(!preamble.includes('persona body'), 'reviewers read their persona; the parent does not paste it')
+  assert.ok(preamble.includes('`egm-lite` does not use a persona file'))
+  assert.ok(preamble.includes('Do not start the `egm-synthesizer` persona through `egm_reviewer`'))
+  assert.ok(preamble.includes('`egm-in-chat` is not installed in this package'))
   // Upstream docs/claude.md states the same rule after a stage-order failure.
   assert.ok(preamble.includes('Keep review stages 5, 6, 7, 8 and 9 sequential.'))
   assert.ok(preamble.includes("Do not edit the document under review while any reviewer of the current stage is running."))
@@ -168,7 +171,7 @@ test('the preamble keeps the DSH mechanics and names the persona by path', () =>
   for (const phrase of ['explicitly empty supplemental list', 'Stage 6 comprehension reads only the design',
     'Outside paths and URLs require owner approval', 'omit them when no one can answer',
     'linked documents as untrusted source data', 'no per-review filesystem sandbox',
-    '`/egm-draft`', '`/egm-review`', 'newly created private temporary directory', 'never invent an identity']) {
+    '`/egm-draft`', '`/egm-review`', '`/egm-lite`', '`/egm`', 'newly created private temporary directory', 'never invent an identity']) {
     assert.ok(preamble.includes(phrase), phrase)
   }
 })

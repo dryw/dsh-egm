@@ -1,20 +1,24 @@
 # Testing
 
-Upstream pin: `113a3afc44e8f4f54722d7150d5701f65cc8ef7f` in
+Upstream pin: `96ebbc586b8f9bec1812356e7420f02246594365` in
 [upstream.lock.json](upstream.lock.json). This page maps each upstream support
 requirement to the dsh-egm check that answers it, states each limit, and is the
 harness test record. Host mechanics, manifest mapping and the composed
 isolation layers live in [docs/dsh.md](docs/dsh.md).
 
-Status: for 0.3.0 the free checks, the automated workflow run and the manual
-human-pause run passed; 0.3.1 is runtime-identical and passes the free checks. Upstream-support acceptance is an EGM maintainer
-decision and is **pending**. Every run,
-passed or failed, is a row in the [harness test record](#harness-test-record).
+Status: the 0.3.0/0.3.1 rows below passed on the previous pin and have not been
+re-run against `96ebbc5`. The 2026-12-22 refresh passes the Node suite; on
+macOS DSH 0.3.0-rc.4 reviewer activation started a fresh read-only child, the
+guard denied its `cua_run_code` call, and the single-use guard refused a
+follow-up message by agent name. The paid workflow and the locked keyless
+suite are pending at this pin. Upstream-support acceptance is an EGM
+maintainer decision and is **pending**. Every run, passed or failed, is a row
+in the [harness test record](#harness-test-record).
 
-Sources at that commit: A = [`docs/designs/additional-harnesses.md`](https://github.com/google/elephant-goldfish-model/blob/113a3afc44e8f4f54722d7150d5701f65cc8ef7f/docs/designs/additional-harnesses.md)
+Sources at that commit: A = [`docs/designs/additional-harnesses.md`](https://github.com/google/elephant-goldfish-model/blob/96ebbc586b8f9bec1812356e7420f02246594365/docs/designs/additional-harnesses.md)
 ("Architecture and data flow", "Validation and release gates");
-H = [`docs/harnesses.md`](https://github.com/google/elephant-goldfish-model/blob/113a3afc44e8f4f54722d7150d5701f65cc8ef7f/docs/harnesses.md);
-T = [`TESTING.md`](https://github.com/google/elephant-goldfish-model/blob/113a3afc44e8f4f54722d7150d5701f65cc8ef7f/TESTING.md).
+H = [`docs/harnesses.md`](https://github.com/google/elephant-goldfish-model/blob/96ebbc586b8f9bec1812356e7420f02246594365/docs/harnesses.md);
+T = [`TESTING.md`](https://github.com/google/elephant-goldfish-model/blob/96ebbc586b8f9bec1812356e7420f02246594365/TESTING.md).
 
 ## Commands
 
@@ -88,12 +92,12 @@ PowerShell: `$env:EGM_SOURCE='C:\path\to\upstream-checkout'; npm test`.
 |---|---|
 | `tests/unit/dsh_manifest.test.js` | `package.json` identity (`main`/`exports["."]` target the relocated `adapters/dsh/skills-host.js`); every public export key is preserved and retargeted under `adapters/dsh/`; `dsh.bundle.patch` is `./adapters/dsh/cordis.patch.yml` and inserts this package; `engines.dsh` admits the running DSH; declared `files` entries are non-empty, unique and exist; every required runtime, guide and provenance file is packed; repository-only trees and files (tests, examples, `docs/testing`, `scripts`, `.github`, `.dev`, the manual checker, the diagram renderer, D2 sources and any `*.EGM.md`) are never packed; the plain-JS entry imports only `node:` builtins and relative modules, so no install-time build is needed. |
 | `tests/unit/dsh_engines.test.js` | `engines.node` is bounded and admits the CI-tested Node 22 and 24 majors; `engines.dsh` admits the recorded `0.2.1-rc.5` runtime, later `0.2.2` prereleases and the final `0.2.2` under DSH's `includePrerelease` policy, while refusing `0.3.0`. |
-| `tests/unit/dsh_skill_metadata.test.js` | The seven vendored `skills/<dir>/SKILL.md` files exist; YAML frontmatter parses (including upstream's folded `>-` descriptions, which the adapter folds to one line); `name` is kebab-case and equals the directory; `description` is usable and at most 500 characters after folding; `license` stays `Apache-2.0`; invocation flags are literal booleans. |
+| `tests/unit/dsh_skill_metadata.test.js` | The nine vendored `skills/<dir>/SKILL.md` files exist; YAML frontmatter parses (including upstream's folded `>-` descriptions and one-level `metadata:` map); `name` is kebab-case and equals the directory; `description` is usable and at most 500 characters after folding; `license` stays `Apache-2.0`; invocation flags are literal booleans. |
 | `tests/unit/dsh_resources.test.js` | The 19 vendored shared paths exist (upstream resources, skill-local `references/`, and `agents/*.md` personas); every `resources/...` path mentioned in skill or agent Markdown resolves against the package root; references use forward slashes; agent personas are non-empty Markdown. |
-| `tests/unit/dsh_skills.test.js` | `adapters/dsh/skills-host.js` loads as a plain ES module that re-exports the integration layer; `apply()` registers all seven skills via `ctx.effect`/`ctx.skills.register`; each registration starts with the `<dsh_integration>` preamble, ends with the verbatim upstream body, and uses the package root as its resource base; the preamble keeps the DSH mechanics, names each reviewer's persona by a `Persona:` path, and keeps the context-selection contracts; the parser accepts every bundled `SKILL.md`, folds upstream block scalars, rejects YAML lists, and a malformed bundled skill in a temporary package fails activation instead of shrinking the install. |
+| `tests/unit/dsh_skills.test.js` | `adapters/dsh/skills-host.js` loads as a plain ES module that re-exports the integration layer; `apply()` registers all nine skills via `ctx.effect`/`ctx.skills.register`; each registration starts with the `<dsh_integration>` preamble, ends with the verbatim upstream body, and uses the package root as its resource base; the preamble keeps the DSH mechanics, names each reviewer's persona by a `Persona:` path, and keeps the context-selection contracts; the parser accepts every bundled `SKILL.md`, folds upstream block scalars, accepts the one-level `metadata` map, rejects YAML lists, and a malformed bundled skill in a temporary package fails activation instead of shrinking the install. |
 | `tests/unit/dsh_reviewer.test.js` | The `egm_reviewer` tool from `adapters/dsh/reviewer-host.js` tells the model to name the persona file rather than paste it, starts exactly one `spawn` activation in the `egm-reviewer` preset with a depth cap of 1; it fails closed without the preset service, a `spawn` provider, or the declared preset; reviewer agents get a deny-list restriction that hides the non-read-only tools known at that point; the guard from `adapters/dsh/reviewer-tools.js` denies every non-allowlisted call (including a tool published later) and keeps `read`, `read_image`, `glob`, `grep` and the read-only `ops_*` readers. |
 | `tests/unit/dsh_metadata.test.js` | `adapters/dsh/locale/en.json` and `adapters/dsh/locale/zh.json` declare non-empty `meta.title` and `meta.description`; locale filenames are language ids; `adapters/dsh/icon.svg` is valid SVG under DSH's 256 KiB limit and is reachable through `exports "./icon"`. |
-| `tests/unit/dsh_upstream.test.js` | The one content gate. `upstream.lock.json` pins the upstream repository, commit and the 26 files in `adapters/dsh/check_upstream.mjs`; every shipped vendored file matches its SHA-256 as LF-normalized text; every git-tracked file under `skills/`, `agents/` and `resources/` has a lock entry and every entry is tracked; `files` ships every adapted file; with `EGM_SOURCE=<checkout>` every entry equals `git show <commit>:<path>`. Byte-identical files need no further upstream content tests. The Python `test_install` adds the literal check: it hashes each packed member's raw bytes and compares that digest with the lock's recorded SHA-256, so a newline-representation change cannot pass both gates. |
+| `tests/unit/dsh_upstream.test.js` | The one content gate. `upstream.lock.json` pins the upstream repository, commit and the 32 files in `adapters/dsh/check_upstream.mjs`; every shipped vendored file matches its SHA-256 as LF-normalized text; every git-tracked file under `skills/`, `agents/` and `resources/` has a lock entry and every entry is tracked; `files` ships every adapted file; with `EGM_SOURCE=<checkout>` every entry equals `git show <commit>:<path>`. Byte-identical files need no further upstream content tests. The Python `test_install` adds the literal check: it hashes each packed member's raw bytes and compares that digest with the lock's recorded SHA-256, so a newline-representation change cannot pass both gates. |
 
 `tests/unit/dsh_helpers.js` holds the shared readers (frontmatter parser, file
 walker, `files` glob matcher and a small SemVer range checker that mirrors DSH's
@@ -481,6 +485,7 @@ summarized in one row; their failures are named there.
 
 | Harness | Version | Date | Install | Brainstorm | Draft | Review | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| DeepSeek Harness (desktop, macOS) | 0.3.0-rc.4 | 2026-12-22 | — | — | — | — | dsh-egm 0.3.1 working tree at the `96ebbc5` upstream sync, linked into the desktop profile. The Node suite passes. `egm_reviewer` started a fresh `egm-reviewer` child that returned OK; the child's request listed `read`, `read_image`, `glob`, `grep` and `cua_run_code`; a `cua_run_code` call was denied with the read-only guard message; the parent's `send_message` to the child's agent name was refused with the single-use message. No full review workflow was run at this pin. |
 | DeepSeek Harness (sdk-headless, web) | 0.2.1-rc.5 | 2026-11-05 | — | — | — | — | dsh-egm 0.3.1, no new paid run. Tarball `candidate/3` (`0d1a0b6`, SHA-256 `3d56baa682ee265f16ee8f52812373485486b4100ad566ab1cb24ba3c27aa2f8`) moves the Chinese README to `docs/README.zh-CN.md`, because npm took the root `README.zh-CN.md` as the 0.3.0 package readme. Against 0.3.0 (`candidate/2`) every runtime file is byte-identical; only `README.md`, `docs/dsh.md`, `CHANGELOG.md`, `package.json` (version and `files`) and the README's path differ. The Node suite and the keyless DSH suite pass on this tarball; the 0.3.0 automated and manual rows below are its workflow evidence. |
 | DeepSeek Harness (web) | 0.2.1-rc.5 | 2026-11-05 | Pass | Pass | Pass | Pass | dsh-egm 0.3.0. Manual interactive run on `candidate/2` (SHA-256 `e32de0855dd0ce41d6995db9891bcd8f315caba2da4d4fe86105d9f39d112f87`) in the shipped `web` profile in a browser, `deepseek-flash`, `reasoningEffort: high`, every gate answered by a person. Human pause: the native `ask_user_question` call (readiness gate, seq 60) at 03:55:35 UTC and its typed answer `{"answers":[{"id":"readiness","selected":["Review with Goldfishes"]}]}` (seq 61) at 03:56:50 UTC; 21 native questions in all. Reviewers, stage order, required reads and skill delivery pass: 15 reviewers, stages sequential. The artifact check could not run, because after the review the operator also ran `/egm-resolve`, which rewrote the design and deleted `design_draft.md`; the design was saved as `docs/designs/line_count.md`, and the UI ran in `~/manual-test` rather than the prepared workspace (the check was pointed there from a scratch copy). |
 | DeepSeek Harness (sdk-headless) | 0.2.1-rc.5 | 2026-11-05 | Pass | Pass | Pass | Pass | dsh-egm 0.3.0. Automated run on the release tarball `candidate/2` (`323b4f7`, SHA-256 `e32de0855dd0ce41d6995db9891bcd8f315caba2da4d4fe86105d9f39d112f87`), `deepseek-flash`, `reasoningEffort: high`; the full suite passed with exit 0. Every workflow check passed with no deviations and no remediation: 15 reviewers, one turn each, no follow-up messages; stages sequential with no edits during a stage; required reads pass; final design byte-identical to the reviewed draft. The stage reviewers read the final copy `docs/designs/line-count.md` rather than `design_draft.md`; the two were byte-identical, and after the last stage the parent relabelled the report `Target` lines to name the draft. |
@@ -491,7 +496,7 @@ summarized in one row; their failures are named there.
 
 The free checks run on every candidate: the Node suite, the keyless DSH suite,
 the packed-file and installed-file comparisons, the raw-byte and raw-Git
-provenance checks for all 26 vendored files, export-key resolution and a
+provenance checks for all 32 vendored files, export-key resolution and a
 relative-link check. They cover packaging, installed identity, host mechanics
 under replay, provenance and documentation. They do not establish the workflow,
 the human pause or upstream acceptance.

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — 2026-12-22
+
+- Sync the vendored EGM content from `google/elephant-goldfish-model` main at
+  `96ebbc586b8f9bec1812356e7420f02246594365` (2026-12-22): add the `/egm` router
+  and `egm-lite` skills, the `inventive_catalyst` reviewer persona, and the
+  `classic`, `openspec` and `resolver` format modules; refresh the shared
+  instructions, skills, personas and document standards. The upstream snapshot
+  is now 32 files.
+- Teach the DSH integration about the refreshed content: parse the upstream
+  one-level `metadata:` map, name the new skills in the preamble, map egm-lite
+  reviewers and direct-dispatch synthesis, and point the skills at the shared
+  execution instructions and format modules. `egm-in-chat` is not installed.
+- Keep reviewer activation working across DSH 0.2.1-rc.5, 0.2.2 and the 0.3.0
+  prereleases: look up the registered `spawn` provider, select the legacy or
+  flattened activation request shape, read the 0.3 tool list through
+  `tools.getAll()`, and refuse reviewer follow-ups by both agent name and id.
+
 ## 0.3.1 — 2026-11-05
 
 - Move the Chinese README to `docs/README.zh-CN.md`, so `README.md` is the only README at the

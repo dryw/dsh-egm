@@ -22,7 +22,7 @@ import {
   walkFiles,
 } from './dsh_helpers.js'
 
-/** The 26 vendored paths pinned by upstream.lock.json (the package's content contract). */
+/** The 32 vendored paths pinned by upstream.lock.json (the package's content contract). */
 const LOCKED_ADAPTED_FILES = readJsonFile(packagePath('upstream.lock.json')).files.map((entry) => entry.adapted)
 
 /**
@@ -310,8 +310,8 @@ test('files packs every required runtime, guide and provenance file', () => {
   const files = Array.isArray(manifest.files) ? manifest.files : []
   assert.equal(
     LOCKED_ADAPTED_FILES.length,
-    26,
-    `upstream.lock.json must pin the 26 adapted files; found ${LOCKED_ADAPTED_FILES.length}`,
+    32,
+    `upstream.lock.json must pin the 32 adapted files; found ${LOCKED_ADAPTED_FILES.length}`,
   )
   const uncovered = REQUIRED_FILES.filter((required) => !isCovered(required, files))
   assert.equal(

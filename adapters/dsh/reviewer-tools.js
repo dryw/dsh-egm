@@ -45,10 +45,18 @@ export function isAllowed(name) {
  * A deny list is used rather than an allow list because it works even when a
  * read-only tool is not registered in the current composition: the names it
  * denies are measured from the visible tool set, so they always exist.
- * @param {{ schemas: () => Array<{ name: string }>, restrict: (filter: { deny: string[] }) => () => void }} tools tool registry view of the calling scope.
+ * Releases through 0.2.x exposed `schemas()`; DSH 0.3 exposes `getAll()`. Both
+ * return definitions from the calling scope with a `name` field.
+ * @param {{ getAll?: (scope?: object) => Array<{ name: string }>, schemas?: () => Array<{ name: string }>, restrict: (filter: { deny: string[] }) => () => void }} tools tool registry view of the calling scope.
+ * @param {object} [scope] the viewing agent scope for DSH 0.3 `getAll(scope)`, which otherwise lists the unscoped root only.
  */
-export function hideNonReviewerTools(tools) {
-  const denied = tools.schemas().map((schema) => schema.name).filter((name) => !isAllowed(name))
+export function hideNonReviewerTools(tools, scope) {
+  let visible
+  if (typeof tools.schemas === 'function') visible = tools.schemas()
+  else if (typeof tools.getAll === 'function') visible = tools.getAll(scope)
+  else throw new Error('this DSH runtime exposes neither tools.getAll() nor tools.schemas()')
+  if (!Array.isArray(visible)) throw new Error('the tool registry did not return a tool list')
+  const denied = visible.map((schema) => schema.name).filter((name) => !isAllowed(name))
   return denied.length === 0 ? () => {} : tools.restrict({ deny: denied })
 }
 
@@ -56,9 +64,9 @@ export function hideNonReviewerTools(tools) {
  * Restrict and guard the reviewer's tools.
  * @param {import('@deepseek-ai/cordis').Context} ctx the reviewer agent's plugin context.
  */
-export function apply(ctx) {
+export function apply(ctx, scope) {
   ctx.effect(() => ctx.tools.guard((exec) => (isAllowed(exec.name)
     ? undefined
     : `EGM Goldfish reviewers are read-only: the "${exec.name}" tool is not available in this reviewer context.`)))
-  ctx.effect(() => hideNonReviewerTools(ctx.tools))
+  ctx.effect(() => hideNonReviewerTools(ctx.tools, scope))
 }
